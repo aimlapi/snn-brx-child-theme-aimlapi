@@ -64,6 +64,10 @@ function snn_register_ai_settings() {
         'default' => [],
     ]);
 
+    // AI/ML API provider settings
+    register_setting('snn_ai_settings_group', 'snn_aimlapi_api_key');
+    register_setting('snn_ai_settings_group', 'snn_aimlapi_model');
+
     // 1. Register new settings for custom provider
     register_setting('snn_ai_settings_group', 'snn_custom_api_key');
     register_setting('snn_ai_settings_group', 'snn_custom_api_endpoint');
@@ -369,6 +373,7 @@ function snn_render_ai_settings() {
                     <td>
                         <select name="snn_ai_provider" id="snn_ai_provider">
                             <option value="openrouter" <?php selected($ai_provider, 'openrouter'); ?>>OpenRouter</option>
+                            <option value="aimlapi" <?php selected($ai_provider, 'aimlapi'); ?>>AI/ML API</option>
                             <option value="custom" <?php selected($ai_provider, 'custom'); ?>>Custom</option>
                         </select>
                     </td>
@@ -676,6 +681,58 @@ function snn_render_ai_settings() {
             </div>
 
             <div
+                id="aimlapi-settings"
+                style="display: <?php echo ($ai_provider === 'aimlapi' && $ai_enabled === 'yes') ? 'block' : 'none'; ?>;"
+            >
+                <h2><?php esc_html_e('AI/ML API Settings', 'snn'); ?></h2>
+                <table class="form-table">
+                    <tr>
+                        <th scope="row">
+                            <label for="snn_aimlapi_api_key"><?php esc_html_e('AI/ML API Key', 'snn'); ?></label>
+                        </th>
+                        <td>
+                            <input
+                                type="password"
+                                name="snn_aimlapi_api_key"
+                                id="snn_aimlapi_api_key"
+                                value="<?php echo esc_attr(get_option('snn_aimlapi_api_key', '')); ?>"
+                                class="regular-text"
+                                autocomplete="new-password"
+                            />
+                            <p class="description">
+                                <?php esc_html_e('Enter your AI/ML API key.', 'snn'); ?>
+                                <a href="https://aimlapi.com/app/keys" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Get a key', 'snn'); ?></a>
+                            </p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="snn_aimlapi_model"><?php esc_html_e('AI/ML API Model', 'snn'); ?></label>
+                        </th>
+                        <td>
+                            <input
+                                type="text"
+                                name="snn_aimlapi_model"
+                                id="snn_aimlapi_model"
+                                class="regular-text"
+                                value="<?php echo esc_attr(get_option('snn_aimlapi_model', SNN_AIMLAPI_DEFAULT_MODEL)); ?>"
+                                placeholder="<?php esc_attr_e('Search for model...', 'snn'); ?>"
+                                list="aimlapi-models"
+                                autocomplete="off"
+                            >
+                            <datalist id="aimlapi-models">
+                                <option value=""><?php esc_html_e('Loading models...', 'snn'); ?></option>
+                            </datalist>
+                            <p class="description">
+                                <?php esc_html_e('Select the AI/ML API chat model to use. Start typing to search.', 'snn'); ?>
+                                <a href="https://aimlapi.com/models" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Models', 'snn'); ?></a>
+                            </p>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+
+            <div
                 id="custom-settings"
                 style="display: <?php echo ($ai_provider === 'custom' && $ai_enabled === 'yes') ? 'block' : 'none'; ?>;"
             >
@@ -957,6 +1014,7 @@ function snn_render_ai_settings() {
             const providerSelect = document.getElementById('snn_ai_provider');
             const openrouterSettingsDiv = document.getElementById('openrouter-settings');
             const customSettingsDiv = document.getElementById('custom-settings');
+            const aimlapiSettingsDiv = document.getElementById('aimlapi-settings');
 
             // Model feature display elements
             const openrouterModelInput = document.getElementById('snn_openrouter_model');
@@ -978,6 +1036,7 @@ function snn_render_ai_settings() {
                 const isEnabled = enableCheckbox.checked;
                 openrouterSettingsDiv.style.display = 'none';
                 customSettingsDiv.style.display = 'none';
+                if (aimlapiSettingsDiv) aimlapiSettingsDiv.style.display = 'none';
 
                 // Hide feature divs when provider changes or AI is disabled
                 if (openrouterFeaturesDiv) openrouterFeaturesDiv.style.display = 'none';
@@ -990,10 +1049,60 @@ function snn_render_ai_settings() {
                         openrouterSettingsDiv.style.display = 'block';
                         fetchOpenRouterModels();
                         fetchOpenRouterImageModels();
+                    } else if (providerSelect.value === 'aimlapi') {
+                        if (aimlapiSettingsDiv) aimlapiSettingsDiv.style.display = 'block';
+                        fetchAimlapiModels();
                     } else if (providerSelect.value === 'custom') {
                         customSettingsDiv.style.display = 'block';
                     }
                 }
+            }
+
+            /**
+             * Loads AI/ML API chat models into the datalist.
+             * The public catalog needs no key, so no Authorization header is sent here.
+             * Only models served on the OpenAI-compatible chat endpoint are listed.
+             */
+            let aimlapiModelsLoaded = false;
+            function fetchAimlapiModels() {
+                const dataListEl = document.getElementById('aimlapi-models');
+                if (!dataListEl || aimlapiModelsLoaded) return;
+                dataListEl.innerHTML = '<option value=""><?php esc_html_e('Loading models...', 'snn'); ?></option>';
+                fetch('https://api.aimlapi.com/v1/models?include=all')
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('AI/ML API models API error: ' + response.statusText);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    const list = data && Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []);
+                    const seen = new Set();
+                    const chatModels = list.filter(model => {
+                        if (!model || model.type !== 'openai/chat-completions' || seen.has(model.id)) return false;
+                        seen.add(model.id);
+                        return true;
+                    });
+                    dataListEl.innerHTML = '';
+                    if (!chatModels.length) {
+                        dataListEl.innerHTML = '<option value=""><?php esc_html_e('No models found.', 'snn'); ?></option>';
+                        return;
+                    }
+                    chatModels.forEach(model => {
+                        const option = document.createElement('option');
+                        option.value = model.id;
+                        const info = model.info || {};
+                        const name = info.name ? `${info.name} (${model.id})` : model.id;
+                        const context = info.contextLength ? ` | ${info.contextLength} tokens` : '';
+                        option.text = `${name}${context}`;
+                        dataListEl.appendChild(option);
+                    });
+                    aimlapiModelsLoaded = true;
+                })
+                .catch(error => {
+                    console.error('Error fetching AI/ML API models:', error);
+                    dataListEl.innerHTML = '<option value=""><?php esc_html_e('Error loading models.', 'snn'); ?></option>';
+                });
             }
 
             /**

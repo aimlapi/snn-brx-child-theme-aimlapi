@@ -28,7 +28,7 @@ function snn_snippets_ai_enqueue() {
     $config = snn_get_ai_api_config();
     $data   = array(
         'maxTokens'    => (int) $config['maxTokens'], // AI Settings owns the limit.
-        'isOpenRouter' => 'custom' !== get_option( 'snn_ai_provider', 'openrouter' ),
+        'isOpenRouter' => ! in_array( get_option( 'snn_ai_provider', 'openrouter' ), array( 'custom', 'aimlapi' ), true ),
         'i18n'      => array(
             'title'        => __( 'AI Code Assistant', 'snn' ),
             'open'         => __( 'Generate code with AI', 'snn' ),

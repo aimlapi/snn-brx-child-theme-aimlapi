@@ -7,7 +7,7 @@
  * Purpose: This file acts as a centralized logic controller for preparing AI API configurations. It reads the
  * options saved from the admin settings page (managed by `ai-settings.php`) and packages them into a clean,
  * consistent array. This includes determining the correct API key, model name, and API endpoint based on the
- * user's selected provider (OpenAI, OpenRouter, or Custom). This abstraction prevents the frontend overlay
+ * user's selected provider (OpenRouter, AI/ML API, or Custom). This abstraction prevents the frontend overlay
  * script from needing to contain complex PHP logic for handling different providers. The function in this file
  * is called by `ai-overlay.php` to securely pass the necessary credentials and configuration to the client-side
  * JavaScript.
@@ -30,6 +30,14 @@
 
 if ( ! defined( 'ABSPATH' ) ) {
     exit; // Exit if accessed directly.
+}
+
+// AI/ML API (https://aimlapi.com) provider constants.
+if ( ! defined( 'SNN_AIMLAPI_CHAT_ENDPOINT' ) ) {
+    define( 'SNN_AIMLAPI_CHAT_ENDPOINT', 'https://api.aimlapi.com/v1/chat/completions' );
+}
+if ( ! defined( 'SNN_AIMLAPI_DEFAULT_MODEL' ) ) {
+    define( 'SNN_AIMLAPI_DEFAULT_MODEL', 'openai/gpt-4.1-mini' );
 }
 
 /**
@@ -81,6 +89,14 @@ function snn_get_ai_api_config() {
         $apiKey      = get_option('snn_custom_api_key', '');
         $model       = get_option('snn_custom_model', '');
         $apiEndpoint = get_option('snn_custom_api_endpoint', '');
+    } elseif ($ai_provider === 'aimlapi') {
+        // AI/ML API: OpenAI-compatible endpoint, fixed host.
+        $apiKey      = get_option('snn_aimlapi_api_key', '');
+        $model       = get_option('snn_aimlapi_model', SNN_AIMLAPI_DEFAULT_MODEL);
+        $apiEndpoint = SNN_AIMLAPI_CHAT_ENDPOINT;
+        // OpenRouter image model and provider routing do not apply here.
+        $imageConfig['image_model']          = '';
+        $imageConfig['image_model_provider'] = '';
     } else { // Default to 'openrouter'
         $apiKey      = $openrouter_api_key;
         $model       = $openrouter_model;
@@ -96,7 +112,7 @@ function snn_get_ai_api_config() {
     $config = [
         'apiKey'          => $apiKey,
         'model'           => $model,
-        'modelProvider'   => $ai_provider === 'custom' ? '' : $openrouter_model_provider,
+        'modelProvider'   => in_array($ai_provider, ['custom', 'aimlapi'], true) ? '' : $openrouter_model_provider,
         'apiEndpoint'     => $apiEndpoint,
         'systemPrompt'    => $system_prompt,
         'actionPresets'   => array_values($action_presets),

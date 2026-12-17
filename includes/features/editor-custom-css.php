@@ -1501,7 +1501,7 @@ function snn_custom_css_overlay_output() {
             'model'       => $snn_css_ai_config['model'],
             'provider'    => $snn_css_ai_config['modelProvider'] ?? '',
             'maxTokens'   => (int) $snn_css_ai_config['maxTokens'], // AI Settings owns the limit.
-            'isOpenRouter' => 'custom' !== get_option( 'snn_ai_provider', 'openrouter' ),
+            'isOpenRouter' => ! in_array( get_option( 'snn_ai_provider', 'openrouter' ), array( 'custom', 'aimlapi' ), true ),
         ] ); ?>;
 
         /* ── Read Bricks global color palette + size variables from Vue reactive state ── */
