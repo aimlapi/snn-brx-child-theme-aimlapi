@@ -126,7 +126,7 @@ function snn_ai_test_connection_handler() {
 
     // Read settings
     $ai_enabled  = get_option('snn_ai_enabled', 'no');
-    $ai_provider = get_option('snn_ai_provider', 'openrouter');
+    $ai_provider = snn_get_ai_provider();
 
     if ($ai_enabled !== 'yes') {
         $logs[] = array('type' => 'error', 'message' => 'AI Features are currently DISABLED. Enable them first.');
@@ -292,7 +292,7 @@ function snn_ai_test_connection_handler() {
 
 function snn_render_ai_settings() {
     $ai_enabled           = get_option('snn_ai_enabled', 'no');
-    $ai_provider          = get_option('snn_ai_provider', 'openrouter');
+    $ai_provider          = snn_get_ai_provider();
     $openrouter_api_key   = get_option('snn_openrouter_api_key', '');
     $openrouter_model     = get_option('snn_openrouter_model', '');
     $openrouter_model_provider = get_option('snn_openrouter_model_provider', '');

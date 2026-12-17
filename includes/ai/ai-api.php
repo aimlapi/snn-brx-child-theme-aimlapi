@@ -41,6 +41,23 @@ if ( ! defined( 'SNN_AIMLAPI_DEFAULT_MODEL' ) ) {
 }
 
 /**
+ * Returns the active AI provider slug ('openrouter', 'aimlapi' or 'custom').
+ *
+ * A saved choice always wins. The settings form always saves the provider, so this
+ * fallback only applies to installs where the AI settings were never saved: those
+ * with an OpenRouter key (e.g. set via WP-CLI) keep OpenRouter, fresh installs get AI/ML API.
+ *
+ * @return string
+ */
+function snn_get_ai_provider() {
+    $saved = get_option('snn_ai_provider', false);
+    if (false !== $saved && '' !== $saved) {
+        return $saved;
+    }
+    return '' !== get_option('snn_openrouter_api_key', '') ? 'openrouter' : 'aimlapi';
+}
+
+/**
  * Retrieves and prepares the AI configuration based on saved settings.
  *
  * This function reads the WordPress options for the AI provider, API keys, and models.
@@ -51,7 +68,7 @@ if ( ! defined( 'SNN_AIMLAPI_DEFAULT_MODEL' ) ) {
  * @return array An associative array containing the AI configuration.
  */
 function snn_get_ai_api_config() {
-    $ai_provider          = get_option('snn_ai_provider', 'openrouter');
+    $ai_provider          = snn_get_ai_provider();
     $openrouter_api_key   = get_option('snn_openrouter_api_key', '');
     $openrouter_model     = get_option('snn_openrouter_model', '');
     $openrouter_model_provider = get_option('snn_openrouter_model_provider', '');
